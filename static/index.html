@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XAUUSD Scalping Bot</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0d1117;
+      --surface:  #161b22;
+      --border:   #30363d;
+      --green:    #3fb950;
+      --red:      #f85149;
+      --yellow:   #d29922;
+      --blue:     #58a6ff;
+      --text:     #c9d1d9;
+      --muted:    #8b949e;
+      --font:     -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 14px;
+      line-height: 1.5;
+      padding: 16px;
+      min-height: 100vh;
+    }
+
+    /* ---- Header ---- */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .header h1 {
+      font-size: 20px;
+      font-weight: 600;
+      color: #fff;
+    }
+    .header .icon { font-size: 22px; }
+    .badges { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+    .badge {
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      border: 1px solid transparent;
+    }
+    .badge-green  { background: rgba(63,185,80,.15); color: var(--green);  border-color: var(--green); }
+    .badge-red    { background: rgba(248,81,73,.15);  color: var(--red);    border-color: var(--red); }
+    .badge-yellow { background: rgba(210,153,34,.15); color: var(--yellow); border-color: var(--yellow); }
+    .badge-blue   { background: rgba(88,166,255,.15); color: var(--blue);   border-color: var(--blue); }
+    .badge-gray   { background: rgba(139,148,158,.15);color: var(--muted);  border-color: var(--border); }
+
+    /* ---- Cards ---- */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .card-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .card-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .card-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* ---- Metrics row ---- */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 900px) {
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 500px) {
+      .metrics { grid-template-columns: 1fr; }
+    }
+
+    /* ---- Main row ---- */
+    .main-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 800px) {
+      .main-row { grid-template-columns: 1fr; }
+    }
+
+    /* ---- Signal card ---- */
+    .signal-card {
+      border-width: 2px;
+      transition: border-color .4s;
+    }
+    .signal-card.sig-BUY  { border-color: var(--green); }
+    .signal-card.sig-SELL { border-color: var(--red); }
+    .signal-card.sig-NONE { border-color: var(--border); }
+
+    .signal-arrow {
+      font-size: 64px;
+      text-align: center;
+      line-height: 1;
+      margin: 10px 0;
+    }
+    .sig-BUY  .signal-arrow { color: var(--green); }
+    .sig-SELL .signal-arrow { color: var(--red); }
+    .sig-NONE .signal-arrow { color: var(--muted); }
+
+    .signal-name {
+      text-align: center;
+      font-size: 28px;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 12px;
+    }
+
+    .progress-bar-track {
+      background: var(--border);
+      border-radius: 4px;
+      height: 8px;
+      overflow: hidden;
+      margin: 6px 0;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width .5s ease;
+      background: var(--blue);
+    }
+    .sig-BUY  .progress-bar-fill { background: var(--green); }
+    .sig-SELL .progress-bar-fill { background: var(--red); }
+
+    .signal-reason {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      margin-top: 8px;
+      min-height: 36px;
+    }
+    .signal-ts {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+      margin-top: 6px;
+    }
+
+    /* ---- Indicators table ---- */
+    .ind-table { width: 100%; border-collapse: collapse; }
+    .ind-table th {
+      text-align: left;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      padding: 4px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .ind-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid rgba(48,54,61,.5);
+      font-size: 13px;
+    }
+    .ind-table tr:last-child td { border-bottom: none; }
+    .ind-val { font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
+
+    /* ---- Generic table ---- */
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .data-table th {
+      text-align: left;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .data-table td {
+      padding: 7px 10px;
+      border-bottom: 1px solid rgba(48,54,61,.5);
+      vertical-align: middle;
+    }
+    .data-table tr:last-child td { border-bottom: none; }
+    .data-table tr:hover td { background: rgba(255,255,255,.03); }
+
+    .text-green { color: var(--green); }
+    .text-red   { color: var(--red); }
+    .text-muted { color: var(--muted); }
+
+    .dir-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .dir-BUY  { background: rgba(63,185,80,.2);  color: var(--green); }
+    .dir-SELL { background: rgba(248,81,73,.2);   color: var(--red); }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .empty-row td {
+      text-align: center;
+      color: var(--muted);
+      padding: 20px 0;
+      font-style: italic;
+    }
+
+    /* ---- Close button ---- */
+    .btn-close {
+      background: rgba(248,81,73,.15);
+      color: var(--red);
+      border: 1px solid rgba(248,81,73,.4);
+      border-radius: 4px;
+      padding: 3px 10px;
+      cursor: pointer;
+      font-size: 12px;
+      transition: background .2s;
+    }
+    .btn-close:hover { background: rgba(248,81,73,.3); }
+
+    /* ---- Summary bar ---- */
+    .summary-bar {
+      display: flex;
+      gap: 20px;
+      padding: 10px 12px;
+      background: rgba(255,255,255,.03);
+      border-top: 1px solid var(--border);
+      border-radius: 0 0 6px 6px;
+      font-size: 12px;
+      flex-wrap: wrap;
+    }
+    .summary-item { color: var(--muted); }
+    .summary-item span { font-weight: 600; color: var(--text); margin-left: 4px; }
+
+    /* ---- Control panel ---- */
+    .control-panel {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 12px;
+      align-items: end;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 600px) {
+      .control-panel { grid-template-columns: 1fr; }
+    }
+
+    label.field-label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      margin-bottom: 5px;
+    }
+
+    select {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 13px;
+      appearance: none;
+      cursor: pointer;
+      outline: none;
+      transition: border-color .2s;
+    }
+    select:focus { border-color: var(--blue); }
+
+    .btn-start {
+      padding: 9px 24px;
+      border-radius: 6px;
+      border: none;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity .2s, transform .1s;
+      white-space: nowrap;
+    }
+    .btn-start:active { transform: scale(.97); }
+    .btn-start.state-idle {
+      background: var(--green);
+      color: #000;
+    }
+    .btn-start.state-running {
+      background: var(--red);
+      color: #fff;
+    }
+    .btn-start:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* ---- Log ---- */
+    .log-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      height: 180px;
+      overflow-y: auto;
+      font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .log-box .log-line { margin-bottom: 3px; }
+    .log-box .log-line.err { color: var(--red); }
+    .log-box .log-line.info { color: var(--text); }
+
+    /* ---- Connection indicator ---- */
+    .ws-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      margin-right: 6px;
+      vertical-align: middle;
+      transition: background .3s;
+    }
+    .ws-dot.connected { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .ws-dot.disconnected { background: var(--red); }
+
+    /* ---- Section spacing ---- */
+    .section { margin-bottom: 16px; }
+
+    /* ---- Scrollbar ---- */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- ============================================================ HEADER -->
+<div class="header">
+  <span class="icon">&#x1F4C8;</span>
+  <h1>XAUUSD Scalping Bot</h1>
+  <div class="badges">
+    <span class="ws-dot" id="wsDot"></span>
+    <span id="badgeStatus" class="badge badge-gray">DETENIDO</span>
+    <span id="badgeBroker" class="badge badge-blue">OANDA</span>
+    <span id="badgeMode"   class="badge badge-yellow">PAPER</span>
+  </div>
+</div>
+
+<!-- ============================================================ METRICS -->
+<div class="metrics section">
+  <div class="card">
+    <div class="card-title">Balance</div>
+    <div class="card-value" id="metBalance">$0.00</div>
+    <div class="card-sub">Cuenta base</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Equity</div>
+    <div class="card-value" id="metEquity">$0.00</div>
+    <div class="card-sub">Con posiciones abiertas</div>
+  </div>
+  <div class="card">
+    <div class="card-title">P&amp;L Hoy</div>
+    <div class="card-value" id="metPnl">$0.00</div>
+    <div class="card-sub" id="metPnlPct">+0.00%</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Trades hoy</div>
+    <div class="card-value" id="metTrades">0</div>
+    <div class="card-sub" id="metTradesMax">/ 6 max</div>
+  </div>
+</div>
+
+<!-- ============================================================ MAIN ROW -->
+<div class="main-row section">
+
+  <!-- Signal card -->
+  <div class="card signal-card sig-NONE" id="signalCard">
+    <div class="card-title">Señal Actual</div>
+    <div class="signal-arrow" id="signalArrow">&mdash;</div>
+    <div class="signal-name" id="signalName">SIN SEÑAL</div>
+    <div style="margin: 0 8px;">
+      <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted);">
+        <span>Confianza</span>
+        <span id="signalConfPct">0%</span>
+      </div>
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="signalBar" style="width:0%"></div>
+      </div>
+    </div>
+    <div class="signal-reason" id="signalReason">Esperando datos del bot...</div>
+    <div class="signal-ts" id="signalTs"></div>
+  </div>
+
+  <!-- Indicators card -->
+  <div class="card">
+    <div class="card-title">Indicadores Actuales</div>
+    <table class="ind-table">
+      <thead>
+        <tr>
+          <th>Indicador</th>
+          <th>Valor</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody id="indTbody">
+        <tr><td colspan="3" class="text-muted" style="padding:16px 8px;text-align:center;">Sin datos</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<!-- ============================================================ OPEN TRADES -->
+<div class="card section">
+  <div class="section-title">
+    <span>&#x1F4BC;</span> Trades Abiertos
+    <span id="openCount" class="badge badge-gray" style="font-size:11px;">0</span>
+  </div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Par</th>
+        <th>Dir.</th>
+        <th>Entrada</th>
+        <th>Precio</th>
+        <th>SL</th>
+        <th>TP</th>
+        <th>P&amp;L</th>
+        <th>Accion</th>
+      </tr>
+    </thead>
+    <tbody id="openTbody">
+      <tr class="empty-row"><td colspan="8">No hay trades abiertos</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ============================================================ HISTORY -->
+<div class="card section">
+  <div class="section-title">
+    <span>&#x1F4CB;</span> Historial del Dia
+  </div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Hora</th>
+        <th>Dir.</th>
+        <th>Entrada</th>
+        <th>Salida</th>
+        <th>P&amp;L</th>
+        <th>Duracion</th>
+      </tr>
+    </thead>
+    <tbody id="histTbody">
+      <tr class="empty-row"><td colspan="6">No hay historial hoy</td></tr>
+    </tbody>
+  </table>
+  <div class="summary-bar" id="historySummary" style="display:none;">
+    <span class="summary-item">Total: <span id="sumTotal">0</span></span>
+    <span class="summary-item">Win Rate: <span id="sumWr">0%</span></span>
+    <span class="summary-item">P&L Total: <span id="sumPnl">$0.00</span></span>
+  </div>
+</div>
+
+<!-- ============================================================ CONTROL PANEL -->
+<div class="card section">
+  <div class="section-title" style="margin-bottom:16px;">
+    <span>&#x2699;&#xFE0F;</span> Panel de Control
+  </div>
+  <div class="control-panel">
+    <div>
+      <label class="field-label" for="selBroker">Broker</label>
+      <select id="selBroker">
+        <option value="oanda">OANDA</option>
+        <option value="mt5">MT5</option>
+      </select>
+    </div>
+    <div>
+      <label class="field-label" for="selMode">Modo</label>
+      <select id="selMode">
+        <option value="paper">Paper Trading</option>
+        <option value="live">Live Trading</option>
+      </select>
+    </div>
+    <div>
+      <label class="field-label">&nbsp;</label>
+      <button class="btn-start state-idle" id="btnToggle" onclick="toggleBot()">
+        &#x25B6; INICIAR BOT
+      </button>
+    </div>
+  </div>
+
+  <div class="card-title" style="margin-top:12px; margin-bottom:6px;">
+    <span class="ws-dot" id="wsDot2"></span>
+    Log en tiempo real
+  </div>
+  <div class="log-box" id="logBox">
+    <div class="log-line text-muted">Conectando al servidor...</div>
+  </div>
+</div>
+
+
+<!-- ============================================================ SCRIPT -->
+<script>
+(function () {
+  'use strict';
+
+  const WS_URL = 'ws://' + location.host + '/ws';
+  const fmt = (n) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n || 0);
+  const fmtN = (n, d) => (n == null ? 'N/A' : Number(n).toFixed(d != null ? d : 4));
+
+  let ws = null;
+  let reconnectTimer = null;
+  let botRunning = false;
+
+  // ---- WebSocket ----
+  function connect() {
+    if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+    clearTimeout(reconnectTimer);
+
+    try {
+      ws = new WebSocket(WS_URL);
+    } catch (e) {
+      scheduleReconnect();
+      return;
+    }
+
+    ws.onopen = function () {
+      setWsDot(true);
+      appendLog('WebSocket conectado', 'info');
+    };
+
+    ws.onmessage = function (evt) {
+      try {
+        const data = JSON.parse(evt.data);
+        updateDashboard(data);
+      } catch (e) {
+        appendLog('Error parseando mensaje: ' + e.message, 'err');
+      }
+    };
+
+    ws.onerror = function () {
+      setWsDot(false);
+    };
+
+    ws.onclose = function () {
+      setWsDot(false);
+      appendLog('WebSocket desconectado. Reconectando en 3s...', 'err');
+      scheduleReconnect();
+    };
+  }
+
+  function scheduleReconnect() {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(connect, 3000);
+  }
+
+  function setWsDot(connected) {
+    ['wsDot', 'wsDot2'].forEach(function (id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.className = 'ws-dot ' + (connected ? 'connected' : 'disconnected');
+    });
+  }
+
+  // ---- Main dashboard update ----
+  function updateDashboard(data) {
+    if (!data) return;
+
+    botRunning = !!data.bot_running;
+
+    // Header badges
+    updateBadges(data);
+
+    // Metrics
+    updateMetrics(data.account, data.trades_open, data.trades_history);
+
+    // Signal
+    if (data.signal) updateSignal(data.signal, data.timestamp);
+
+    // Indicators
+    if (data.indicators) updateIndicators(data.indicators);
+
+    // Open trades
+    if (data.trades_open != null) updateOpenTrades(data.trades_open);
+
+    // History
+    if (data.trades_history != null) updateHistory(data.trades_history);
+
+    // Logs from server
+    if (data.logs && data.logs.length) {
+      data.logs.forEach(function (line) {
+        if (line) appendLog(line, 'info');
+      });
+    }
+
+    // Control button state
+    const btn = document.getElementById('btnToggle');
+    if (btn) {
+      if (botRunning) {
+        btn.textContent = '⏹ DETENER';
+        btn.className = 'btn-start state-running';
+      } else {
+        btn.textContent = '▶ INICIAR BOT';
+        btn.className = 'btn-start state-idle';
+      }
+    }
+  }
+
+  function updateBadges(data) {
+    const bStatus = document.getElementById('badgeStatus');
+    const bBroker = document.getElementById('badgeBroker');
+    const bMode   = document.getElementById('badgeMode');
+
+    if (bStatus) {
+      if (data.bot_running) {
+        bStatus.textContent = 'ACTIVO';
+        bStatus.className = 'badge badge-green';
+      } else {
+        bStatus.textContent = 'DETENIDO';
+        bStatus.className = 'badge badge-gray';
+      }
+    }
+
+    if (bBroker) {
+      const broker = (data.broker || 'OANDA').toUpperCase();
+      bBroker.textContent = broker;
+      bBroker.className = 'badge badge-blue';
+    }
+
+    if (bMode) {
+      const mode = (data.mode || 'paper').toLowerCase();
+      if (mode === 'live') {
+        bMode.textContent = 'LIVE';
+        bMode.className = 'badge badge-red';
+      } else {
+        bMode.textContent = 'PAPER';
+        bMode.className = 'badge badge-yellow';
+      }
+    }
+  }
+
+  function updateMetrics(account, openTrades, history) {
+    const acct = account || {};
+    const bal  = acct.balance || 0;
+    const eq   = acct.equity  || 0;
+    const pnl  = acct.pnl_today || 0;
+    const pnlPct = acct.pnl_pct || (bal ? (pnl / bal * 100) : 0);
+
+    setText('metBalance', fmt(bal));
+    setText('metEquity',  fmt(eq));
+
+    const pnlEl = document.getElementById('metPnl');
+    if (pnlEl) {
+      pnlEl.textContent = (pnl >= 0 ? '+' : '') + fmt(pnl);
+      pnlEl.className = 'card-value ' + (pnl >= 0 ? 'text-green' : 'text-red');
+    }
+
+    const pnlPctEl = document.getElementById('metPnlPct');
+    if (pnlPctEl) {
+      pnlPctEl.textContent = (pnlPct >= 0 ? '+' : '') + pnlPct.toFixed(2) + '%';
+      pnlPctEl.className = 'card-sub ' + (pnlPct >= 0 ? 'text-green' : 'text-red');
+    }
+
+    const todayCount = (history || []).length;
+    setText('metTrades', todayCount);
+  }
+
+  function updateSignal(sig, ts) {
+    const s = sig.signal || 'NONE';
+    const conf = sig.confidence || 0;
+    const card = document.getElementById('signalCard');
+    if (card) {
+      card.className = 'card signal-card sig-' + s;
+    }
+
+    const arrows = { BUY: '↑', SELL: '↓', NONE: '—' };
+    setText('signalArrow', arrows[s] || '—');
+
+    const names = { BUY: 'COMPRA', SELL: 'VENTA', NONE: 'SIN SEÑAL' };
+    setText('signalName', names[s] || s);
+
+    setText('signalConfPct', conf + '%');
+    const bar = document.getElementById('signalBar');
+    if (bar) bar.style.width = conf + '%';
+
+    setText('signalReason', sig.reason || '');
+
+    if (ts) {
+      const d = new Date(ts);
+      setText('signalTs', 'Actualizado: ' + d.toLocaleTimeString());
+    }
+  }
+
+  function updateIndicators(ind) {
+    const tbody = document.getElementById('indTbody');
+    if (!tbody) return;
+
+    const rows = [
+      { label: 'EMA 8',       key: 'ema8',       badge: indBadgeEma(ind.ema8, ind.ema21) },
+      { label: 'EMA 21',      key: 'ema21',       badge: indBadgeEma(ind.ema8, ind.ema21) },
+      { label: 'EMA 50 (H1)', key: 'ema50_h1',    badge: indBadgeNeutral() },
+      { label: 'RSI',         key: 'rsi',         badge: indBadgeRsi(ind.rsi) },
+      { label: 'MACD Hist',   key: 'macd_hist',   badge: indBadgeMacd(ind.macd_hist) },
+      { label: 'SuperTrend',  key: 'supertrend',  badge: indBadgeSt(ind.st_direction) },
+    ];
+
+    tbody.innerHTML = rows.map(function (r) {
+      const val = ind[r.key];
+      const display = (val != null && val !== 0) ? fmtN(val, 2) : 'N/A';
+      return '<tr>' +
+        '<td>' + r.label + '</td>' +
+        '<td class="ind-val">' + display + '</td>' +
+        '<td>' + r.badge + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function indBadgeEma(f, s) {
+    if (f == null || s == null || f === 0 || s === 0) return badgeGray('N/A');
+    return f > s ? badgeGreen('ALCISTA') : badgeRed('BAJISTA');
+  }
+  function indBadgeRsi(v) {
+    if (v == null || v === 0) return badgeGray('N/A');
+    if (v > 70) return badgeRed('Sobrecompra');
+    if (v < 30) return badgeGreen('Sobreventa');
+    if (v > 50) return badgeGreen('Alcista');
+    return badgeRed('Bajista');
+  }
+  function indBadgeMacd(v) {
+    if (v == null) return badgeGray('N/A');
+    return v > 0 ? badgeGreen('Positivo') : badgeRed('Negativo');
+  }
+  function indBadgeSt(d) {
+    if (d == null) return badgeGray('N/A');
+    return d > 0 ? badgeGreen('ALCISTA') : badgeRed('BAJISTA');
+  }
+  function indBadgeNeutral() { return badgeGray('---'); }
+  function badgeGreen(t)  { return '<span class="badge badge-green">'  + t + '</span>'; }
+  function badgeRed(t)    { return '<span class="badge badge-red">'    + t + '</span>'; }
+  function badgeGray(t)   { return '<span class="badge badge-gray">'   + t + '</span>'; }
+
+  function updateOpenTrades(trades) {
+    const tbody = document.getElementById('openTbody');
+    const cnt   = document.getElementById('openCount');
+    if (!tbody) return;
+
+    if (cnt) {
+      cnt.textContent = trades.length;
+      cnt.className = trades.length > 0 ? 'badge badge-blue' : 'badge badge-gray';
+    }
+
+    if (!trades.length) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="8">No hay trades abiertos</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = trades.map(function (t) {
+      const pnl    = t.unrealized_pnl || t.pnl || 0;
+      const pnlCls = pnl >= 0 ? 'text-green' : 'text-red';
+      const side   = t.side || t.direction || '?';
+      const openT  = t.open_time ? new Date(t.open_time).toLocaleTimeString() : 'N/A';
+      return '<tr>' +
+        '<td>' + (t.symbol || 'XAU') + '</td>' +
+        '<td><span class="dir-badge dir-' + side + '">' + side + '</span></td>' +
+        '<td>' + openT + '</td>' +
+        '<td>' + fmtN(t.entry_price || t.open_price, 2) + '</td>' +
+        '<td>' + fmtN(t.stop_loss, 2) + '</td>' +
+        '<td>' + fmtN(t.take_profit, 2) + '</td>' +
+        '<td class="' + pnlCls + '">' + (pnl >= 0 ? '+' : '') + fmt(pnl) + '</td>' +
+        '<td><button class="btn-close" onclick="closeTrade(\'' + t.id + '\')">Cerrar</button></td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function updateHistory(trades) {
+    const tbody = document.getElementById('histTbody');
+    const sumBar = document.getElementById('historySummary');
+    if (!tbody) return;
+
+    if (!trades.length) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="6">No hay historial hoy</td></tr>';
+      if (sumBar) sumBar.style.display = 'none';
+      return;
+    }
+
+    tbody.innerHTML = trades.map(function (t) {
+      const pnl    = t.pnl || t.realized_pnl || 0;
+      const pnlCls = pnl >= 0 ? 'text-green' : 'text-red';
+      const side   = t.side || t.direction || '?';
+      const openT  = t.open_time  ? new Date(t.open_time).toLocaleTimeString()  : 'N/A';
+      const closeT = t.close_time ? new Date(t.close_time).toLocaleTimeString() : 'N/A';
+      let dur = '';
+      if (t.open_time && t.close_time) {
+        const secs = Math.round((new Date(t.close_time) - new Date(t.open_time)) / 1000);
+        if (secs < 60) dur = secs + 's';
+        else if (secs < 3600) dur = Math.floor(secs / 60) + 'm ' + (secs % 60) + 's';
+        else dur = Math.floor(secs / 3600) + 'h ' + Math.floor((secs % 3600) / 60) + 'm';
+      }
+      return '<tr>' +
+        '<td>' + openT + '</td>' +
+        '<td><span class="dir-badge dir-' + side + '">' + side + '</span></td>' +
+        '<td>' + fmtN(t.entry_price || t.open_price, 2) + '</td>' +
+        '<td>' + fmtN(t.exit_price || t.close_price, 2) + '</td>' +
+        '<td class="' + pnlCls + '">' + (pnl >= 0 ? '+' : '') + fmt(pnl) + '</td>' +
+        '<td>' + (dur || 'N/A') + '</td>' +
+      '</tr>';
+    }).join('');
+
+    // Summary
+    const totalPnl = trades.reduce(function (a, t) { return a + (t.pnl || t.realized_pnl || 0); }, 0);
+    const wins     = trades.filter(function (t) { return (t.pnl || t.realized_pnl || 0) > 0; }).length;
+    const wr       = trades.length ? Math.round(wins / trades.length * 100) : 0;
+    setText('sumTotal', trades.length);
+    setText('sumWr',    wr + '%');
+    const sumPnlEl = document.getElementById('sumPnl');
+    if (sumPnlEl) {
+      sumPnlEl.textContent = (totalPnl >= 0 ? '+' : '') + fmt(totalPnl);
+      sumPnlEl.className = totalPnl >= 0 ? 'text-green' : 'text-red';
+    }
+    if (sumBar) sumBar.style.display = 'flex';
+  }
+
+  // ---- Log ----
+  const seenLogs = new Set();
+  function appendLog(msg, cls) {
+    if (!msg) return;
+    const key = msg.trim();
+    if (seenLogs.has(key)) return;
+    seenLogs.add(key);
+    if (seenLogs.size > 200) {
+      const first = seenLogs.values().next().value;
+      seenLogs.delete(first);
+    }
+
+    const box = document.getElementById('logBox');
+    if (!box) return;
+    const line = document.createElement('div');
+    line.className = 'log-line ' + (cls || '');
+    line.textContent = msg;
+    box.appendChild(line);
+    // Keep only last 20 visible children
+    while (box.children.length > 20) box.removeChild(box.firstChild);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  // ---- Bot control ----
+  window.toggleBot = function () {
+    if (botRunning) {
+      stopBot();
+    } else {
+      startBot();
+    }
+  };
+
+  function startBot() {
+    const broker = document.getElementById('selBroker').value;
+    const mode   = document.getElementById('selMode').value;
+    const btn    = document.getElementById('btnToggle');
+    if (btn) btn.disabled = true;
+    appendLog('Iniciando bot: broker=' + broker + ' mode=' + mode, 'info');
+
+    fetch('/api/bot/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ broker: broker, mode: mode }),
+    })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      appendLog(d.message || (d.ok ? 'Bot iniciado' : 'Error al iniciar'), d.ok ? 'info' : 'err');
+    })
+    .catch(function (e) { appendLog('Error HTTP: ' + e.message, 'err'); })
+    .finally(function () {
+      if (btn) btn.disabled = false;
+    });
+  }
+
+  function stopBot() {
+    const btn = document.getElementById('btnToggle');
+    if (btn) btn.disabled = true;
+    appendLog('Deteniendo bot...', 'info');
+
+    fetch('/api/bot/stop', { method: 'POST' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      appendLog(d.message || (d.ok ? 'Bot detenido' : 'Error al detener'), d.ok ? 'info' : 'err');
+    })
+    .catch(function (e) { appendLog('Error HTTP: ' + e.message, 'err'); })
+    .finally(function () {
+      if (btn) btn.disabled = false;
+    });
+  }
+
+  window.closeTrade = function (id) {
+    if (!confirm('Cerrar trade ' + id + '?')) return;
+    fetch('/api/trades/' + encodeURIComponent(id), { method: 'DELETE' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      appendLog(d.message || (d.ok ? 'Trade cerrado' : 'Error'), d.ok ? 'info' : 'err');
+    })
+    .catch(function (e) { appendLog('Error cerrando trade: ' + e.message, 'err'); });
+  };
+
+  // ---- Helpers ----
+  function setText(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  }
+
+  // ---- Init ----
+  connect();
+})();
+</script>
+</body>
+</html>
